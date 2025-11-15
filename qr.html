@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Campaña QR - Lenguaje y discapacidad</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      font-family: 'Poppins', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #f7f7f7;
+      margin: 0;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      min-height: 100vh;
+    }
+    .container {
+      width: 100%;
+      max-width: 480px;
+    }
+    .pantalla {
+      width: 100%;
+      background: #ffffff;
+      padding: 32px 20px;
+      border-radius: 20px;
+      margin: 0 auto;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+      display: none;
+    }
+    .pantalla.activa {
+      display: block;
+    }
+    h1 {
+      font-size: 40px;
+      margin: 0 0 20px 0;
+      font-weight: 800;
+      color: var(--color-principal, #FF5252);
+      word-wrap: break-word;
+      text-transform: uppercase;
+    }
+    .btn {
+      background: var(--color-principal, #FF5252);
+      color: white;
+      border: none;
+      padding: 14px 26px;
+      border-radius: 999px;
+      margin-top: 20px;
+      font-size: 18px;
+      cursor: pointer;
+      width: 100%;
+      max-width: 260px;
+    }
+    .btn:active {
+      transform: scale(0.98);
+    }
+    .pregunta {
+      font-size: 22px;
+      margin-bottom: 24px;
+      font-weight: 600;
+    }
+    .opcion {
+      background: #eeeeee;
+      padding: 14px;
+      border-radius: 12px;
+      margin: 8px 0;
+      font-size: 18px;
+      cursor: pointer;
+      transition: background 0.15s, transform 0.1s;
+    }
+    .opcion:active {
+      transform: scale(0.98);
+    }
+    .opcion.seleccionada {
+      background: #ffd2d2;
+    }
+    .reflexion {
+      border-left: 5px solid var(--color-principal, #FF5252);
+      padding-left: 16px;
+      font-size: 20px;
+      font-style: italic;
+      line-height: 1.5;
+      text-align: left;
+    }
+    .correcto {
+      text-align: left;
+      font-size: 20px;
+      line-height: 1.6;
+    }
+    .correcto p {
+      margin: 6px 0;
+    }
+    .final-box {
+      background: #ffe6e6;
+      font-size: 22px;
+      padding: 24px;
+      border-radius: 16px;
+      font-weight: 600;
+    }
+    .badge {
+      margin-top: 12px;
+      font-size: 16px;
+      opacity: 0.9;
+    }
+    .progreso {
+      margin: 16px auto 10px;
+      font-size: 14px;
+      color: #666;
+    }
+    .barra-progreso {
+      width: 100%;
+      height: 6px;
+      background: #e5e5e5;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 16px;
+    }
+    .barra-progreso-inner {
+      height: 100%;
+      width: 0;
+      background: var(--color-principal, #FF5252);
+      transition: width 0.25s ease-out;
+    }
+    footer {
+      margin-top: 16px;
+      font-size: 12px;
+      color: #999;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="progreso" id="textoProgreso"></div>
+    <div class="barra-progreso">
+      <div class="barra-progreso-inner" id="barraProgreso"></div>
+    </div>
+
+    <!-- Pantalla 1 -->
+    <div class="pantalla activa" data-step="1">
+      <h1 id="insultoTitulo">INSULTO</h1>
+      <p id="pantalla1Texto">Escucha primero el impacto de la palabra.</p>
+      <button class="btn" data-next>Continuar</button>
+    </div>
+
+    <!-- Pantalla 2 -->
+    <div class="pantalla" data-step="2">
+      <div class="pregunta" id="preguntaTexto">¿Cómo te has sentido al leer esta palabra?</div>
+      <div id="opcionesContenedor"></div>
+      <button class="btn" data-next>Continuar</button>
+    </div>
+
+    <!-- Pantalla 3 -->
+    <div class="pantalla" data-step="3">
+      <div class="reflexion" id="reflexionTexto">
+        “Texto de reflexión…”
+      </div>
+      <button class="btn" data-next>Continuar</button>
+    </div>
+
+    <!-- Pantalla 4 -->
+    <div class="pantalla" data-step="4">
+      <div class="correcto">
+        <p>Así no 👇</p>
+        <p>❌ <i id="ofensivaTexto">INSULTO</i></p>
+        <p>Y así sí 👇</p>
+        <div id="correctasLista"></div>
+      </div>
+      <button class="btn" data-next>Continuar</button>
+    </div>
+
+    <!-- Pantalla 5 -->
+    <div class="pantalla" data-step="5">
+      <div class="final-box">
+        <span id="finalTexto">✨ ¡Tu vocabulario se ha actualizado!<br> Nivel +1 de respeto.</span>
+        <div class="badge" id="finalBadge">Gracias por pensar antes de hablar. 💬</div>
+      </div>
+      <button class="btn" id="reiniciar">Volver al inicio</button>
+    </div>
+
+    <footer>
+      Campaña de sensibilización sobre el lenguaje y la discapacidad.
+    </footer>
+  </div>
+
+  <script>
+    // CONFIGURACIÓN DE CADA INSULTO
+    const configs = {
+      subnormal: {
+        palabra: 'SUBNORMAL',
+        color: '#FF5252',
+        pantalla1Texto: 'Lee la palabra. Nota cómo suena.',
+        pregunta: '¿Cómo te has sentido al leer esta palabra tan directa?',
+        opciones: [
+          '😕 Me ha molestado',
+          '😮 Me ha sorprendido',
+          '😐 No me ha afectado',
+          '😒 Me ha parecido innecesaria'
+        ],
+        reflexion: `“Ahora imagina escuchar esta palabra dirigida a ti cada día.”<br><br>
+        “Las palabras no son inocentes. Pueden convertirse en heridas.”`,
+        ofensiva: 'Subnormal',
+        correctas: [
+          'Persona con discapacidad intelectual',
+          'Persona con discapacidad'
+        ],
+        finalTexto: '✨ ¡Tu vocabulario se ha actualizado!<br> Nivel +1 de respeto.',
+        finalBadge: 'Has eliminado un insulto que no aporta nada. 💬'
+      },
+      anormal: {
+        palabra: 'ANORMAL',
+        color: '#9B5DE5',
+        pantalla1Texto: 'Una palabra que muchas veces se suelta “de broma”…',
+        pregunta: '¿Te gustaría que alguien te definiera así solo por ser diferente?',
+        opciones: [
+          '🤨 Me incomoda',
+          '😐 Me da igual, pero suena feo',
+          '😕 No lo usaría con alguien',
+          '🤔 Nunca lo había pensado'
+        ],
+        reflexion: `“Llamar ‘anormal’ a alguien no dice nada sobre esa persona… dice mucho sobre ti.”<br><br>
+        “Ser diferente no es un insulto. Discriminar sí lo es.”`,
+        ofensiva: 'Anormal',
+        correctas: [
+          'Persona con discapacidad',
+          'Persona con diversidad funcional'
+        ],
+        finalTexto: '✨ Has subido tu nivel de empatía.',
+        finalBadge: 'Logro desbloqueado: pensar antes de hablar. 🎮'
+      },
+      invalido: {
+        palabra: 'INVÁLIDO',
+        color: '#00BBF9',
+        pantalla1Texto: 'Quédate un momento con lo que significa literalmente.',
+        pregunta: '¿Qué sentirías si alguien te dijera que “no vales”?',
+        opciones: [
+          '😢 Dolor',
+          '😡 Enfado',
+          '😞 Tristeza',
+          '🙄 Es una palabra horrible'
+        ],
+        reflexion: `“Nadie es inválido. Lo que falla es la forma en la que miramos a los demás.”<br><br>
+        “Las barreras están en el entorno, no en las personas.”`,
+        ofensiva: 'Inválido',
+        correctas: [
+          'Persona con movilidad reducida',
+          'Persona con discapacidad física'
+        ],
+        finalTexto: '🚀 Gracias por no usar palabras que vienen del año 1950.',
+        finalBadge: 'Tu vocabulario ahora es más moderno que tú. 😎'
+      },
+      minusvalido: {
+        palabra: 'MINUSVÁLIDO',
+        color: '#FEE440',
+        pantalla1Texto: 'Piensa en lo que implica: “vale menos”…',
+        pregunta: '¿A quién le gustaría que le llamaran “menos válido”?',
+        opciones: [
+          '😠 A mí no',
+          '😦 Me parece fuerte',
+          '😕 Nunca pensé lo que significaba',
+          '😬 Es una palabra anticuada'
+        ],
+        reflexion: `“Las palabras construyen el mundo. Esta lo hace más pequeño.”<br><br>
+        “Nadie vale menos que nadie. NUNCA.”`,
+        ofensiva: 'Minusválido',
+        correctas: [
+          'Persona con discapacidad',
+          'Persona con diversidad funcional'
+        ],
+        finalTexto: '💛 Tu vocabulario acaba de recibir una actualización premium.',
+        finalBadge: 'Logro desbloqueado: ser más consciente que ayer. 🏅'
+      },
+      mongolico: {
+        palabra: 'MONGÓLICO',
+        color: '#FF6F91',
+        pantalla1Texto: 'Este insulto tiene una historia muy fea detrás.',
+        pregunta: '¿Te gustaría que usaran tu origen o condición para insultarte?',
+        opciones: [
+          '😠 Me cabrearía',
+          '😕 Es desagradable',
+          '😞 Es un insulto muy feo',
+          '😧 Me da vergüenza que aún se use'
+        ],
+        reflexion: `“Este insulto tiene una historia muy racista y discriminatoria. Usarlo duele.”<br><br>
+        “Las palabras viajan… y llegan más lejos de lo que imaginas.”`,
+        ofensiva: 'Mongólico',
+        correctas: [
+          'Persona con síndrome de Down (solo cuando toque, nunca como etiqueta)',
+          'Persona con discapacidad intelectual'
+        ],
+        finalTexto: '🔥 Has eliminado una palabra tóxica de tu vocabulario.',
+        finalBadge: 'Nivel desbloqueado: ser menos cavernícola. 🦴'
+      },
+      tullido: {
+        palabra: 'TULLIDO',
+        color: '#00F5D4',
+        pantalla1Texto: 'Piensa en reducir a alguien solo a su cuerpo…',
+        pregunta: '¿Qué sentirías si te definieran solo por una parte de tu cuerpo?',
+        opciones: [
+          '😔 Tristeza',
+          '😡 Enfado',
+          '😬 Incómodo',
+          '🤨 No me gustaría nada'
+        ],
+        reflexion: `“Una palabra puede reducir a una persona… o respetarla.”<br><br>
+        “La discapacidad no anula la dignidad.”`,
+        ofensiva: 'Tullido',
+        correctas: [
+          'Persona con movilidad reducida',
+          'Persona con discapacidad física'
+        ],
+        finalTexto: '🚀 Tu lenguaje ha subido de nivel. Te estás volviendo imparable.',
+        finalBadge: 'Gracias por no reírte de lo que otros no pueden cambiar. 💪'
+      },
+      retrasado: {
+        palabra: 'RETRASADO',
+        color: '#3EC1D3',
+        pantalla1Texto: 'Este insulto se usa mucho “de coña”… pero duele de verdad.',
+        pregunta: '¿Qué sentirías si al equivocarte te llamaran así?',
+        opciones: [
+          '😞 Humillación',
+          '😡 Enfado',
+          '😐 Injusticia',
+          '😕 Incomodidad'
+        ],
+        reflexion: `“Equivocarse es humano. Insultar no debería serlo.”<br><br>
+        “Cada vez que usamos esta palabra para burlarnos, lastimamos a alguien más.”`,
+        ofensiva: 'Retrasado',
+        correctas: [
+          'Persona con discapacidad intelectual'
+        ],
+        finalTexto: '💡 Enhorabuena, acabas de desinstalar un insulto obsoleto.',
+        finalBadge: 'Tu respeto se acaba de actualizar. 🔧'
+      },
+      defectuoso: {
+        palabra: 'DEFECTUOSO',
+        color: '#F38181',
+        pantalla1Texto: '¿Personas o productos? Piénsalo bien.',
+        pregunta: '¿Te gustaría que alguien te llamara “defectuoso” solo por ser diferente?',
+        opciones: [
+          '😒 No',
+          '😠 Es muy despectivo',
+          '😔 Hace daño',
+          '😬 Da vergüenza ajena'
+        ],
+        reflexion: `“Las personas no tienen defectos: tienen historias.”<br><br>
+        “Usar esta palabra es tratar a un ser humano como un objeto.”`,
+        ofensiva: 'Defectuoso',
+        correctas: [
+          'Persona con discapacidad'
+        ],
+        finalTexto: '✨ Felicidades, acabas de reparar tu lenguaje.',
+        finalBadge: 'No hacía falta reparar a nadie más. 🔧'
+      },
+      tarado: {
+        palabra: 'TARADO',
+        color: '#9B5DE5',
+        pantalla1Texto: 'Se dice mucho sin pensar… pero tiene fondo.',
+        pregunta: '¿Te gustaría que redujeran tu personalidad a un insulto?',
+        opciones: [
+          '😒 Es desagradable',
+          '🤨 Suena feísimo',
+          '😕 Me haría daño',
+          '😑 No lo usaría con nadie'
+        ],
+        reflexion: `“Insultar no te hace gracioso. Te hace menos empático.”<br><br>
+        “No sabes la historia de la persona a la que se lo dices.”`,
+        ofensiva: 'Tarado',
+        correctas: [
+          'Persona con discapacidad intelectual',
+          'Persona con dificultades cognitivas (si aplica)'
+        ],
+        finalTexto: '🎉 Has eliminado un insulto inútil. Tu vocabulario ahora pesa menos.',
+        finalBadge: 'Menos insultos, más respeto. 💬'
+      },
+      idiota: {
+        palabra: 'IDIOTA',
+        color: '#00BBF9',
+        pantalla1Texto: '¿Cuántas veces se suelta esta palabra al día?',
+        pregunta: '¿Alguna vez te han insultado por equivocarte? ¿Cómo se siente?',
+        opciones: [
+          '😞 Mal',
+          '😠 Injusto',
+          '😣 Humillante',
+          '🙄 Infantil'
+        ],
+        reflexion: `“Todos fallamos. Eso no te convierte en menos.”<br><br>
+        “Usar ‘idiota’ para burlarte de una discapacidad habla más de ti que de ellos.”`,
+        ofensiva: 'Idiota',
+        correctas: [
+          'Usar el nombre de la persona',
+          'Hablar de lo que ha pasado, no etiquetar a alguien'
+        ],
+        finalTexto: '💡 Has ganado +10 puntos en respeto social.',
+        finalBadge: 'Tu madurez sube de nivel. 😎'
+      },
+      autista: {
+        palabra: 'AUTISTA',
+        color: '#00F5D4',
+        pantalla1Texto: 'Cuando se usa como insulto, daña a mucha gente.',
+        pregunta: '¿Y si alguien usara tu forma de ser como insulto?',
+        opciones: [
+          '😔 Duele',
+          '😡 Es ofensivo',
+          '😣 No debería usarse así',
+          '😐 No lo había pensado'
+        ],
+        reflexion: `“El autismo no es un insulto. Es una forma de estar en el mundo.”<br><br>
+        “Usar una condición real como burla hace daño, aunque no lo veas.”`,
+        ofensiva: 'Autista (como insulto)',
+        correctas: [
+          'Persona con autismo',
+          'Persona dentro del espectro autista'
+        ],
+        finalTexto: '🔥 Acabas de desinstalar un insulto que jamás tuvo sentido.',
+        finalBadge: 'Bienvenido al siglo 21. 🚀'
+      },
+      ciego: {
+        palabra: 'CIEGO',
+        color: '#FEE440',
+        pantalla1Texto: 'Cuando se usa como burla, se olvida la realidad detrás.',
+        pregunta: '¿Qué pasaría si insultaran tu forma de percibir el mundo?',
+        opciones: [
+          '😕 Sería injusto',
+          '😢 Me dolería',
+          '😠 Es horrible',
+          '😬 Da vergüenza ajena'
+        ],
+        reflexion: `“La discapacidad visual no es un chiste. Es una realidad.”<br><br>
+        “Convertirla en burla es faltar al respeto a muchas personas.”`,
+        ofensiva: 'Ciego (como insulto)',
+        correctas: [
+          'Persona con discapacidad visual',
+          'Persona con baja visión'
+        ],
+        finalTexto: '👀 Has visto la diferencia. Ahora ves mejor que antes.',
+        finalBadge: 'Gracias por mirar con más respeto. ✨'
+      },
+      manco: {
+        palabra: 'MANCO',
+        color: '#3EC1D3',
+        pantalla1Texto: 'A veces se usa para reírse en juegos…',
+        pregunta: '¿Y si alguien te insultara por algo físico que no puedes cambiar?',
+        opciones: [
+          '😞 Me dolería',
+          '😡 Me enfadaría',
+          '😔 Es injusto',
+          '😬 No debería usarse'
+        ],
+        reflexion: `“Reírse de una limitación física no te hace fuerte. Te hace pequeño.”<br><br>
+        “Empatía &gt; Burla.”`,
+        ofensiva: 'Manco (como insulto)',
+        correctas: [
+          'Persona con discapacidad en un miembro superior',
+          'Persona con amputación (cuando así sea)'
+        ],
+        finalTexto: '💪 Tu respeto está más fuerte que tus insultos.',
+        finalBadge: 'Has elegido empatía en vez de burla. 🙌'
+      },
+      inutil: {
+        palabra: 'INÚTIL',
+        color: '#F38181',
+        pantalla1Texto: 'Una palabra muy dura para una sola acción.',
+        pregunta: '¿Cómo te sentirías si te juzgaran por un fallo puntual?',
+        opciones: [
+          '😔 Mal',
+          '😠 Muy injusto',
+          '😩 Frustrado',
+          '😕 Es un insulto muy duro'
+        ],
+        reflexion: `“Una persona nunca es inútil. Una palabra sí puede serlo.”<br><br>
+        “Todos valemos para algo. Todos.”`,
+        ofensiva: 'Inútil',
+        correctas: [
+          'Hablar de la acción: “Esto no ha salido bien, ¿lo intentamos de otra forma?”'
+        ],
+        finalTexto: '🔧 Felicidades: acabas de reparar tu forma de hablar.',
+        finalBadge: 'Tu lenguaje ahora construye más de lo que destruye. 🧱'
+      },
+      enfermito: {
+        palabra: 'ENFERMITO',
+        color: '#9B5DE5',
+        pantalla1Texto: 'Convertir la salud en burla no es tan gracioso…',
+        pregunta: '¿Te gustaría que minimizaran tu salud para reírse de ti?',
+        opciones: [
+          '😒 No',
+          '😠 Es ofensivo',
+          '😢 Heriría',
+          '😬 Da vergüenza ajena usarlo'
+        ],
+        reflexion: `“La salud no es un chiste. Las personas tampoco.”<br><br>
+        “Tu burla puede convertirse en la inseguridad de alguien.”`,
+        ofensiva: 'Enfermito',
+        correctas: [
+          'Persona con una condición de salud',
+          'Persona con enfermedad crónica (según contexto)'
+        ],
+        finalTexto: '🌡️ Has mejorado tu vocabulario. Diagnóstico: respeto elevado.',
+        finalBadge: 'Gracias por cuidar también con tus palabras. ❤️'
+      },
+      bicho_raro: {
+        palabra: 'BICHO RARO',
+        color: '#FF6F91',
+        pantalla1Texto: 'Piensa en señalar a alguien solo por ser distinto…',
+        pregunta: '¿Te gustaría que te señalaran solo por ser diferente?',
+        opciones: [
+          '😞 No',
+          '😡 Me molestaría',
+          '😕 Me haría sentir mal',
+          '😤 Es un insulto horrible'
+        ],
+        reflexion: `“Ser diferente no es malo. Tratar mal a alguien por serlo sí lo es.”<br><br>
+        “La diversidad no es una amenaza: es riqueza.”`,
+        ofensiva: 'Bicho raro',
+        correctas: [
+          'Persona con gustos únicos',
+          'Persona con una forma de ser distinta'
+        ],
+        finalTexto: '🦋 Las mariposas también empiezan siendo “raras”.',
+        finalBadge: 'Tu respeto acaba de evolucionar. ✨'
+      }
+    };
+
+    (function() {
+      // Coger parámetro ?i= del enlace
+      const params = new URLSearchParams(window.location.search);
+      const key = params.get('i') || 'subnormal';
+      const config = configs[key] || configs.subnormal;
+
+      // Aplicar color principal
+      document.documentElement.style.setProperty('--color-principal', config.color || '#FF5252');
+
+      // Rellenar textos
+      document.getElementById('insultoTitulo').textContent = config.palabra;
+      document.getElementById('pantalla1Texto').textContent = config.pantalla1Texto;
+      document.getElementById('preguntaTexto').textContent = config.pregunta;
+
+      const opcionesContenedor = document.getElementById('opcionesContenedor');
+      opcionesContenedor.innerHTML = '';
+      config.opciones.forEach(texto => {
+        const div = document.createElement('div');
+        div.className = 'opcion';
+        div.setAttribute('data-opcion', '');
+        div.textContent = texto;
+        opcionesContenedor.appendChild(div);
+      });
+
+      document.getElementById('reflexionTexto').innerHTML = config.reflexion;
+      document.getElementById('ofensivaTexto').textContent = config.ofensiva;
+
+      const correctasLista = document.getElementById('correctasLista');
+      correctasLista.innerHTML = '';
+      config.correctas.forEach(txt => {
+        const p = document.createElement('p');
+        p.innerHTML = '✔️ <b>' + txt + '</b>';
+        correctasLista.appendChild(p);
+      });
+
+      document.getElementById('finalTexto').innerHTML = config.finalTexto;
+      document.getElementById('finalBadge').textContent = config.finalBadge;
+
+      // Lógica de pasos
+      const pantallas = Array.from(document.querySelectorAll('.pantalla'));
+      const total = pantallas.length;
+      const textoProgreso = document.getElementById('textoProgreso');
+      const barraProgreso = document.getElementById('barraProgreso');
+
+      function mostrarPaso(n) {
+        pantallas.forEach(p => {
+          const step = parseInt(p.getAttribute('data-step'), 10);
+          p.classList.toggle('activa', step === n);
+        });
+        const porcentaje = (n - 1) / (total - 1) * 100;
+        barraProgreso.style.width = porcentaje + '%';
+        textoProgreso.textContent = `Paso ${n} de ${total}`;
+      }
+
+      document.querySelectorAll('[data-next]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const actual = pantallas.find(p => p.classList.contains('activa'));
+          const stepActual = parseInt(actual.getAttribute('data-step'), 10);
+          const siguiente = stepActual + 1;
+          if (siguiente <= total) {
+            mostrarPaso(siguiente);
+          }
+        });
+      });
+
+      function activarOpciones() {
+        document.querySelectorAll('[data-opcion]').forEach(op => {
+          op.addEventListener('click', () => {
+            const grupo = op.parentElement.querySelectorAll('[data-opcion]');
+            grupo.forEach(o => o.classList.remove('seleccionada'));
+            op.classList.add('seleccionada');
+          });
+        });
+      }
+      activarOpciones();
+
+      const reiniciar = document.getElementById('reiniciar');
+      reiniciar.addEventListener('click', () => {
+        document.querySelectorAll('.opcion').forEach(o => o.classList.remove('seleccionada'));
+        mostrarPaso(1);
+      });
+
+      mostrarPaso(1);
+    })();
+  </script>
+</body>
+</html>
